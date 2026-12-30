@@ -294,36 +294,6 @@ pub fn check_transfer_conflicts(sources: &[String], dest_dir: &str) -> Vec<Confl
     conflicts
 }
 
-fn measure_sources(sources: &[String]) -> (u64, u64) {
-    let mut files = 0u64;
-    let mut bytes = 0u64;
-    fn walk(p: &Path, files: &mut u64, bytes: &mut u64, depth: u32) {
-        if depth > MAX_COPY_DEPTH {
-            return;
-        }
-        let Ok(meta) = fs::symlink_metadata(p) else {
-            return;
-        };
-        if meta.file_type().is_symlink() {
-            return;
-        }
-        if meta.is_file() {
-            *files += 1;
-            *bytes = bytes.saturating_add(meta.len());
-        } else if meta.is_dir() {
-            if let Ok(rd) = fs::read_dir(p) {
-                for entry in rd.flatten() {
-                    walk(&entry.path(), files, bytes, depth + 1);
-                }
-            }
-        }
-    }
-    for s in sources {
-        walk(&to_win32_extended_path_buf(Path::new(s)), &mut files, &mut bytes, 0);
-    }
-    (files.max(1), bytes)
-}
-
 type ProgressSink<'a> = &'a dyn Fn(TransferProgressEvent);
 
 struct ProgressCtx<'a> {
@@ -374,6 +344,41 @@ impl<'a> ProgressCtx<'a> {
             speed_bps,
             status: status.to_string(),
         });
+    }
+
+    /// Adds everything below `path` to the totals.
+    fn measure(&mut self, path: &Path, depth: u32) -> Result<(), String> {
+        const MEASURING: &str = "サイズを計算中...";
+        if self.cancel.load(Ordering::Relaxed) {
+            return Err(CANCELLED.to_string());
+        }
+        self.wait_while_paused(MEASURING)?;
+        self.maybe_emit(MEASURING, false, "running");
+        if depth > MAX_COPY_DEPTH {
+            return Ok(());
+        }
+        let path = to_win32_extended_path_buf(path);
+        // Whatever cannot be read here is reported when it is its turn to be copied
+        let Ok(meta) = fs::symlink_metadata(&path) else {
+            return Ok(());
+        };
+        if meta.is_file() {
+            self.total_files += 1;
+            self.total_bytes = self.total_bytes.saturating_add(meta.len());
+        } else if meta.is_dir() {
+            for entry in fs::read_dir(&path).into_iter().flatten().flatten() {
+                self.measure(&entry.path(), depth + 1)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Ends a job that has not transferred anything. The progress display needs a final event.
+    fn abort(mut self, manager: &TransferManager, error: String) -> Result<OpResult, String> {
+        let cancelled = self.cancel.load(Ordering::Relaxed);
+        self.maybe_emit(&error, true, if cancelled { "cancelled" } else { "error" });
+        manager.finish(self.job_id);
+        Err(error)
     }
 
     fn wait_while_paused(&mut self, current_file: &str) -> Result<(), String> {
@@ -749,68 +754,12 @@ fn transfer_files(
     }
 
     let (cancel, paused) = manager.register(job_id);
-    let (total_files, total_bytes) = measure_sources(&sources);
-
-    // Pre-flight disk space check when copying or moving across volumes
-    let dest_vol = volume_prefix(dest_root);
-    let bytes_needed: u64 = if !is_move {
-        total_bytes
-    } else {
-        sources
-            .iter()
-            .filter(|s| volume_prefix(Path::new(s)) != dest_vol)
-            .map(|s| measure_sources(std::slice::from_ref(s)).1)
-            .sum()
-    };
-    if bytes_needed > 0 {
-        if let Some(avail) = get_available_disk_bytes(dest_root) {
-            if bytes_needed > avail {
-                manager.finish(job_id);
-                return Err(format!(
-                    "宛先ドライブの空き容量が不足しています（必要: {} MB / 空き: {} MB）",
-                    bytes_needed / (1024 * 1024),
-                    avail / (1024 * 1024)
-                ));
-            }
-        }
-    }
-
-    // Emit "queued" while waiting for an active transfer to finish (avoids disk thrashing)
-    emit(TransferProgressEvent {
-        job_id: job_id.to_string(),
-        is_move,
-        current_file: "待機中...".to_string(),
-        done_bytes: 0,
-        total_bytes,
-        done_files: 0,
-        total_files,
-        speed_bps: 0,
-        status: "queued".to_string(),
-    });
-
-    let mut slot = manager.queue_slot();
-    if !slot.acquire(&cancel) {
-        manager.finish(job_id);
-        emit(TransferProgressEvent {
-            job_id: job_id.to_string(),
-            is_move,
-            current_file: CANCELLED.to_string(),
-            done_bytes: 0,
-            total_bytes,
-            done_files: 0,
-            total_files,
-            speed_bps: 0,
-            status: "cancelled".to_string(),
-        });
-        return Err(CANCELLED.to_string());
-    }
-
     let mut ctx = ProgressCtx {
         emit,
         job_id,
         is_move,
-        total_files,
-        total_bytes,
+        total_files: 0,
+        total_bytes: 0,
         done_files: 0,
         done_bytes: 0,
         started_at: Instant::now(),
@@ -818,9 +767,44 @@ fn transfer_files(
         last_emit: None,
         cancel: &cancel,
         paused: &paused,
-        slot,
+        slot: manager.queue_slot(),
     };
+    ctx.maybe_emit("準備中...", true, "running");
 
+    // Moving within a volume is a mere rename, however much a folder contains: only what has to be
+    // copied is measured
+    let dest_vol = volume_prefix(dest_root);
+    let is_rename = |src: &Path| is_move && volume_prefix(src) == dest_vol;
+    for src in sources.iter().map(Path::new).filter(|s| !is_rename(s)) {
+        if let Err(e) = ctx.measure(src, 0) {
+            return ctx.abort(manager, e);
+        }
+    }
+
+    // Pre-flight disk space check when copying or moving across volumes
+    let bytes_needed = ctx.total_bytes;
+    if bytes_needed > 0 {
+        if let Some(avail) = get_available_disk_bytes(dest_root) {
+            if bytes_needed > avail {
+                let error = format!(
+                    "宛先ドライブの空き容量が不足しています（必要: {} MB / 空き: {} MB）",
+                    bytes_needed / (1024 * 1024),
+                    avail / (1024 * 1024)
+                );
+                return ctx.abort(manager, error);
+            }
+        }
+    }
+    ctx.total_files += sources.iter().filter(|s| is_rename(Path::new(s))).count() as u64;
+    ctx.total_files = ctx.total_files.max(1);
+
+    // Emit "queued" while waiting for an active transfer to finish (avoids disk thrashing)
+    ctx.maybe_emit("待機中...", true, "queued");
+    if !ctx.slot.acquire(&cancel) {
+        return ctx.abort(manager, CANCELLED.to_string());
+    }
+    ctx.started_at = Instant::now();
+    ctx.paused_duration = Duration::ZERO;
     ctx.maybe_emit("準備中...", true, "running");
 
     let item_policy_map: HashMap<String, String> = item_policies
@@ -955,11 +939,14 @@ fn transfer_files(
                         Err(e) => return Err(format!("移動エラー ({}): {}", fname_str, e)),
                     }
                 };
+                if !renamed && is_rename(src) {
+                    // Merging folders, or a drive mounted in a folder: there is more to do than
+                    // the one step that was announced
+                    ctx.total_files = ctx.total_files.saturating_sub(1);
+                    ctx.measure(src, 0)?;
+                }
                 if renamed {
                     ctx.done_files += 1;
-                    if !src_is_dir {
-                        ctx.done_bytes = ctx.done_bytes.saturating_add(src_lmeta.len());
-                    }
                     ctx.maybe_emit(&fname_str, false, "running");
                 } else if src_is_dir {
                     kept_in_merge += move_dir_by_copy(src, &target, merge_mode, &mut ctx)?;
@@ -1247,6 +1234,66 @@ mod tests {
         let res = transfer(&cancel_at_b, &manager, &[&base.join("x")], &sub, false, "rename");
         assert!(!res.ok);
         assert_eq!(res.affected, [path_str(&sub.join("x"))]);
+        remove_dir_all_force(&base).unwrap();
+    }
+
+    #[test]
+    fn moving_a_folder_within_a_drive_does_not_look_at_its_contents() {
+        let (base, [a, ..], dst) = three_files("rename_move");
+        let folder = base.join("x");
+        let events = std::cell::RefCell::new(Vec::new());
+        let record = |ev| events.borrow_mut().push(ev);
+        let manager = TransferManager::new();
+        assert!(transfer(&record, &manager, &[&folder], &dst, true, "rename").ok);
+        assert!(!folder.exists() && dst.join("x").join("a.txt").exists());
+        for ev in events.take() {
+            assert!(ev.total_files <= 1 && ev.total_bytes == 0, "{ev:?}");
+        }
+
+        // Merging into an existing folder copies file by file, so there the contents count
+        fs::create_dir_all(&folder).unwrap();
+        for name in ["a.txt", "new.txt"] {
+            fs::write(folder.join(name), b"newer").unwrap();
+        }
+        assert!(transfer(&record, &manager, &[&folder], &dst, true, "overwrite").ok);
+        let events = events.take();
+        let last = events.last().unwrap();
+        assert_eq!(last.status, "done");
+        assert_eq!((last.done_files, last.total_files), (2, 2));
+        assert_eq!((last.done_bytes, last.total_bytes), (10, 10));
+        assert!(!a.exists());
+        remove_dir_all_force(&base).unwrap();
+    }
+
+    #[test]
+    fn a_copy_shows_up_at_once_and_can_be_cancelled_while_measuring() {
+        let (base, _, dst) = three_files("cancel_measure");
+        let manager = TransferManager::new();
+        let events = std::cell::RefCell::new(Vec::new());
+        let cancel_when_counting = |ev: TransferProgressEvent| {
+            std::thread::sleep(Duration::from_millis(80)); // longer than the throttling
+            if ev.total_files == 1 {
+                manager.cancel("job");
+            }
+            events.borrow_mut().push(ev);
+        };
+        let res = transfer_files(
+            &cancel_when_counting,
+            &manager,
+            "job",
+            vec![path_str(&base.join("x"))],
+            &path_str(&dst),
+            false,
+            "rename",
+            None,
+        );
+        assert_eq!(res.unwrap_err(), CANCELLED);
+        let events = events.take();
+        assert_eq!((events[0].total_files, events[0].status.as_str()), (0, "running"));
+        let last = events.last().unwrap();
+        assert_eq!(last.status, "cancelled");
+        assert!(last.total_files < 3, "stopped before everything was counted");
+        assert_eq!(fs::read_dir(&dst).unwrap().count(), 0);
         remove_dir_all_force(&base).unwrap();
     }
 

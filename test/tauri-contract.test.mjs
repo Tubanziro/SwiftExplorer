@@ -48,10 +48,6 @@ test('src/api.ts が listen する全イベントが Rust 側から emit され�
   );
   assert.ok(listened.length >= 2);
   for (const ev of listened) {
-    assert.ok(
-      rustSources.includes(`.emit("${ev}"`) || rustSources.includes(`.emit(\n`),
-      `Rust 側にイベント "${ev}" の emit が見つからない`
-    );
     assert.match(
       rustSources,
       new RegExp(`\\.emit\\(\\s*"${ev}"`),

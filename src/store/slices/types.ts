@@ -139,11 +139,6 @@ export interface ExplorerStore {
   /** Restores the tab that was closed last, or the given one of `closedTabs`. */
   reopenClosedTab: (paneId?: string, closedTabId?: string) => void;
   clearClosedTabs: () => void;
-  /**
-   * Turns a navigation that just happened into a new tab: `before` gets its old state back, and
-   * `path` opens in a tab of its own.
-   */
-  moveNavigationToNewTab: (paneId: string, before: TabState, path: string) => void;
   setActiveTab: (paneId: string, tabId: string) => void;
   switchTabRelative: (paneId: string, delta: number) => void;
   togglePinTab: (paneId: string, tabId: string) => void;

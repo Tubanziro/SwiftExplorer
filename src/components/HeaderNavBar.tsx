@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Copy,
   Folder,
-  FolderOpen,
   FolderPlus,
   FolderSearch,
   HardDrive,
@@ -320,12 +319,10 @@ export const HeaderNavBar: React.FC = () => {
   };
 
   const openBookmark = (path: string, e: React.MouseEvent) => {
-    if (e.ctrlKey || e.button === 1) {
-      e.preventDefault();
-      openTab(activePane.id, path, { activate: true });
-    } else {
-      navigateTab(activePane.id, path);
-    }
+    if (e.button === 1) e.preventDefault();
+    // The second click of a double click must not open a second tab
+    if (e.detail > 1) return;
+    openTab(activePane.id, path, { activate: true });
   };
 
   const openItemContextMenu = (e: React.MouseEvent, fav: FavoriteItem) => {
@@ -335,11 +332,6 @@ export const HeaderNavBar: React.FC = () => {
       x: e.clientX,
       y: e.clientY,
       items: [
-        {
-          label: "開く",
-          icon: <FolderOpen size={14} />,
-          onClick: () => navigateTab(activePane.id, fav.path),
-        },
         {
           label: "新しいタブで開く",
           icon: <FolderPlus size={14} />,
@@ -676,7 +668,7 @@ export const HeaderNavBar: React.FC = () => {
                 key={fav.id}
                 data-drop-dir={fav.path}
                 className={`bookmark-item${isCur ? " current" : ""}`}
-                title={`${fav.path}\n（クリックで移動 / 中クリックで新規タブ / 右クリックで編集）`}
+                title={`${fav.path}\n（クリックで新しいタブに開く / 右クリックで編集）`}
                 onClick={(e) => !isRenaming && openBookmark(fav.path, e)}
                 onAuxClick={(e) => {
                   if (e.button === 1 && !isRenaming) openBookmark(fav.path, e);

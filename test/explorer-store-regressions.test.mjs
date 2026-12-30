@@ -323,27 +323,3 @@ test('broken closed tabs in the session file are dropped', () => {
   st().hydrateSession(JSON.stringify(session), 'C:\\Work');
   assert.deepEqual(st().closedTabs.map((r) => r.tab.path), ['D:\\Ok']);
 });
-
-test('a double click opens a new tab and leaves the current one where it was', () => {
-  reset();
-  const pane = activePane();
-  st().navigateTab(pane.id, 'D:\\A');
-  st().navigateTab(pane.id, 'D:\\B');
-  st().goBack(pane.id);
-  const before = activePane().tabs[0];
-
-  st().navigateTab(pane.id, 'D:\\New');
-  st().moveNavigationToNewTab(pane.id, before, 'D:\\New');
-  assert.deepEqual(activePane().tabs.map((t) => t.path), ['D:\\A', 'D:\\New']);
-  assert.deepEqual(activePane().tabs[0], before);
-  assert.equal(activePane().activeTabId, activePane().tabs[1].id);
-
-  // A locked tab opened the folder in a new tab with the first click already
-  const locked = activePane().tabs[0];
-  st().setActiveTab(pane.id, locked.id);
-  st().togglePinTab(pane.id, locked.id);
-  const pinned = activePane().tabs.find((t) => t.id === locked.id);
-  st().navigateTab(pane.id, 'D:\\Other');
-  st().moveNavigationToNewTab(pane.id, pinned, 'D:\\Other');
-  assert.equal(activePane().tabs.filter((t) => t.path === 'D:\\Other').length, 1);
-});

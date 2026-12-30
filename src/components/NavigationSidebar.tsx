@@ -7,7 +7,7 @@ import {
   Monitor,
 } from "lucide-react";
 import { api } from "../api";
-import type { DriveInfo, QuickAccessItem, SubfolderEntry, TabState } from "../types";
+import type { DriveInfo, QuickAccessItem, SubfolderEntry } from "../types";
 import { useExplorerStore } from "../store/explorerStore";
 import {
   formatBytes,
@@ -55,17 +55,10 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
   const activeGroupId = useExplorerStore((s) => s.activeGroupId);
   const showHidden = useExplorerStore((s) => s.showHidden);
   const shellTypes = useExplorerStore((s) => s.shellTypes);
-  const navigateTab = useExplorerStore((s) => s.navigateTab);
   const openTab = useExplorerStore((s) => s.openTab);
-  const moveNavigationToNewTab = useExplorerStore((s) => s.moveNavigationToNewTab);
 
-  /** The last click that navigated, and the tab as it was before. */
-  const lastClickRef = useRef<{
-    paneId: string;
-    before: TabState;
-    path: string;
-    at: number;
-  } | null>(null);
+  /** The last click that opened a folder. */
+  const lastClickRef = useRef<{ path: string; at: number } | null>(null);
 
   const expandedPathsRef = useRef(expandedPaths);
   expandedPathsRef.current = expandedPaths;
@@ -216,25 +209,11 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
   );
 
   const openPath = (path: string, e: React.MouseEvent) => {
-    if (e.ctrlKey || e.button === 1) {
-      e.preventDefault();
-      openTab(activePane.id, path, { activate: true });
-      return;
-    }
-    // The first click navigates without waiting for a possible second one, which then moves the
-    // folder to a new tab
-    const last = lastClickRef.current;
-    if (e.detail >= 2 && last?.path === path) {
-      if (e.detail === 2) moveNavigationToNewTab(last.paneId, last.before, path);
-      return;
-    }
-    lastClickRef.current = {
-      paneId: activePane.id,
-      before: activeTab,
-      path,
-      at: performance.now(),
-    };
-    navigateTab(activePane.id, path);
+    if (e.button === 1) e.preventDefault();
+    // The second click of a double click must not open a second tab
+    if (e.detail > 1) return;
+    lastClickRef.current = { path, at: performance.now() };
+    openTab(activePane.id, path, { activate: true });
   };
 
   const startResize = (e: React.MouseEvent) => {
@@ -354,7 +333,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                 data-drop-dir={item.path}
                 className={`nav-tree-row${isCur ? " current" : ""}`}
                 style={{ paddingLeft: 6 }}
-                title={`${item.path}\n（ダブルクリック / Ctrl+クリック / 中クリックで新しいタブ）`}
+                title={`${item.path}\n（クリックで新しいタブに開く）`}
                 onClick={(e) => openPath(item.path, e)}
                 onAuxClick={(e) => {
                   if (e.button === 1) openPath(item.path, e);

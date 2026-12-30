@@ -26,7 +26,6 @@ type TabsSliceKeys =
   | "closeTab"
   | "reopenClosedTab"
   | "clearClosedTabs"
-  | "moveNavigationToNewTab"
   | "setActiveTab"
   | "switchTabRelative"
   | "togglePinTab"
@@ -163,23 +162,6 @@ export const createTabsSlice: ExplorerSlice<Pick<ExplorerStore, TabsSliceKeys>> 
   },
 
   clearClosedTabs: () => set({ closedTabs: [] }),
-
-  moveNavigationToNewTab: (paneId, before, path) => {
-    const pane = get().getActiveGroup().panes.find((p) => p.id === paneId);
-    // A locked tab does not navigate: the folder is in a new tab already
-    if (pane?.activeTabId !== before.id) return;
-    set((s) => ({
-      tabGroups: updateActiveGroup(s.tabGroups, s.activeGroupId, (g) => ({
-        ...g,
-        panes: g.panes.map((p) =>
-          p.id === paneId
-            ? { ...p, tabs: p.tabs.map((t) => (t.id === before.id ? before : t)) }
-            : p
-        ),
-      })),
-    }));
-    get().openTab(paneId, path, { activate: true });
-  },
 
   setActiveTab: (paneId, tabId) => {
     set((s) => ({
