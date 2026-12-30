@@ -1,7 +1,34 @@
 import React from "react";
-import { Columns2, Grid2x2, Rows2, Square } from "lucide-react";
 import { useExplorerStore } from "../store/explorerStore";
 import { formatBytes } from "../utils";
+
+const SplitIcon1 = () => (
+  <svg width="16" height="14" viewBox="0 0 16 14" fill="none">
+    <rect x="1" y="1" width="14" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+  </svg>
+);
+
+const SplitIcon2H = () => (
+  <svg width="16" height="14" viewBox="0 0 16 14" fill="none">
+    <rect x="1" y="1" width="14" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+    <line x1="8" y1="1.5" x2="8" y2="12.5" stroke="currentColor" strokeWidth="1.5" />
+  </svg>
+);
+
+const SplitIcon2V = () => (
+  <svg width="16" height="14" viewBox="0 0 16 14" fill="none">
+    <rect x="1" y="1" width="14" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+    <line x1="1.5" y1="7" x2="14.5" y2="7" stroke="currentColor" strokeWidth="1.5" />
+  </svg>
+);
+
+const SplitIcon4 = () => (
+  <svg width="16" height="14" viewBox="0 0 16 14" fill="none">
+    <rect x="1" y="1" width="14" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+    <line x1="8" y1="1.5" x2="8" y2="12.5" stroke="currentColor" strokeWidth="1.5" />
+    <line x1="1.5" y1="7" x2="14.5" y2="7" stroke="currentColor" strokeWidth="1.5" />
+  </svg>
+);
 
 export const FooterBar: React.FC = () => {
   const layout = useExplorerStore((s) => s.layout);
@@ -41,7 +68,7 @@ export const FooterBar: React.FC = () => {
         )}
       </div>
 
-      {/* Annotation 2: Thin footer split controls (1 / 2H / 2V / 4) */}
+      {/* Clear, high-contrast split layout icons */}
       <div className="footer-splits" title="画面分割レイアウト (Ctrl+1〜4)">
         <button
           type="button"
@@ -49,7 +76,7 @@ export const FooterBar: React.FC = () => {
           title="1画面 (Ctrl+1)"
           onClick={() => setLayout("1")}
         >
-          <Square size={12} strokeWidth={1.7} />
+          <SplitIcon1 />
         </button>
         <button
           type="button"
@@ -57,7 +84,7 @@ export const FooterBar: React.FC = () => {
           title="左右2分割 (Ctrl+2)"
           onClick={() => setLayout("2h")}
         >
-          <Columns2 size={13} strokeWidth={1.7} />
+          <SplitIcon2H />
         </button>
         <button
           type="button"
@@ -65,7 +92,7 @@ export const FooterBar: React.FC = () => {
           title="上下2分割 (Ctrl+3)"
           onClick={() => setLayout("2v")}
         >
-          <Rows2 size={13} strokeWidth={1.7} />
+          <SplitIcon2V />
         </button>
         <button
           type="button"
@@ -73,7 +100,7 @@ export const FooterBar: React.FC = () => {
           title="4分割 (Ctrl+4)"
           onClick={() => setLayout("4")}
         >
-          <Grid2x2 size={13} strokeWidth={1.7} />
+          <SplitIcon4 />
         </button>
       </div>
     </footer>

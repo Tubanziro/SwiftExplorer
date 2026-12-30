@@ -51,7 +51,7 @@ export const SettingsModal: React.FC = () => {
           <span>マウスジェスチャ ＆ ショートカット設定</span>
           <button
             type="button"
-            className="hdr-icon-btn"
+            className="nav-ghost-btn"
             onClick={() => setSettingsOpen(false)}
           >
             <X size={15} />
@@ -151,7 +151,7 @@ export const SettingsModal: React.FC = () => {
                 </select>
                 <button
                   type="button"
-                  className="hdr-icon-btn"
+                  className="nav-ghost-btn"
                   title="削除"
                   onClick={() => removeRow(idx)}
                 >
@@ -194,7 +194,7 @@ export const SettingsModal: React.FC = () => {
             </select>
             <button
               type="button"
-              className="hdr-icon-btn"
+              className="nav-ghost-btn"
               title="追加"
               onClick={addRow}
             >

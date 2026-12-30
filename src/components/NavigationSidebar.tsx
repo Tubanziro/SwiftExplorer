@@ -1,38 +1,53 @@
 import React, { useCallback, useState } from "react";
-import { ChevronDown, ChevronRight, Folder, HardDrive, Monitor } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Folder,
+  HardDrive,
+  Monitor,
+  Star,
+} from "lucide-react";
 import { api } from "../api";
 import type { DriveInfo, QuickAccessItem, SubfolderEntry } from "../types";
 import { useExplorerStore } from "../store/explorerStore";
-import { normalizePathKey } from "../utils";
+import { formatBytes, normalizePathKey } from "../utils";
 
-interface PaneTreeProps {
-  paneId: string;
-  currentPath: string;
+interface NavigationSidebarProps {
   quickItems: QuickAccessItem[];
   drives: DriveInfo[];
   pathIcons: Record<string, string>;
 }
 
-export const PaneTree: React.FC<PaneTreeProps> = ({
-  paneId,
-  currentPath,
+export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
   quickItems,
   drives,
   pathIcons,
 }) => {
-  const [width, setWidth] = useState(175);
+  const [width, setWidth] = useState(215);
+  const [qaOpen, setQaOpen] = useState(true);
   const [pcOpen, setPcOpen] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [childrenCache, setChildrenCache] = useState<
     Record<string, SubfolderEntry[]>
   >({});
 
+  const tabGroups = useExplorerStore((s) => s.tabGroups);
+  const activeGroupId = useExplorerStore((s) => s.activeGroupId);
   const showHidden = useExplorerStore((s) => s.showHidden);
   const shellTypes = useExplorerStore((s) => s.shellTypes);
   const navigateTab = useExplorerStore((s) => s.navigateTab);
   const openTab = useExplorerStore((s) => s.openTab);
 
-  const currentKey = normalizePathKey(currentPath);
+  const activeGroup =
+    tabGroups.find((g) => g.id === activeGroupId) ?? tabGroups[0];
+  const activePane =
+    activeGroup.panes.find((p) => p.id === activeGroup.activePaneId) ??
+    activeGroup.panes[0];
+  const activeTab =
+    activePane.tabs.find((t) => t.id === activePane.activeTabId) ??
+    activePane.tabs[0];
+
+  const currentKey = normalizePathKey(activeTab.path);
   const folderIcon = shellTypes["__dir__"]?.smallIcon;
 
   const toggleExpand = useCallback(
@@ -56,9 +71,9 @@ export const PaneTree: React.FC<PaneTreeProps> = ({
   const openPath = (path: string, e: React.MouseEvent) => {
     if (e.ctrlKey || e.button === 1) {
       e.preventDefault();
-      openTab(paneId, path, { activate: true });
+      openTab(activePane.id, path, { activate: true });
     } else {
-      navigateTab(paneId, path);
+      navigateTab(activePane.id, path);
     }
   };
 
@@ -67,7 +82,7 @@ export const PaneTree: React.FC<PaneTreeProps> = ({
     const startX = e.clientX;
     const startW = width;
     const onMove = (ev: MouseEvent) => {
-      setWidth(Math.max(110, Math.min(340, startW + ev.clientX - startX)));
+      setWidth(Math.max(150, Math.min(380, startW + ev.clientX - startX)));
     };
     const onUp = () => {
       window.removeEventListener("mousemove", onMove);
@@ -90,8 +105,8 @@ export const PaneTree: React.FC<PaneTreeProps> = ({
       return (
         <React.Fragment key={child.path}>
           <div
-            className={`tree-row${isCur ? " current" : ""}`}
-            style={{ paddingLeft: 4 + depth * 12 }}
+            className={`nav-tree-row${isCur ? " current" : ""}`}
+            style={{ paddingLeft: 8 + depth * 13 }}
             title={child.path}
             onClick={(e) => openPath(child.path, e)}
             onAuxClick={(e) => {
@@ -100,22 +115,22 @@ export const PaneTree: React.FC<PaneTreeProps> = ({
           >
             <button
               type="button"
-              className="tree-chevron"
+              className="nav-chevron-btn"
               onClick={(e) => toggleExpand(child.path, e)}
             >
-              {isExp ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+              {isExp ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
             </button>
             {folderIcon ? (
               <img
                 src={folderIcon}
                 alt=""
-                className="tree-icon"
+                className="nav-icon-img"
                 draggable={false}
               />
             ) : (
               <Folder size={14} color="#e5a93c" style={{ flexShrink: 0 }} />
             )}
-            <span className="tree-label">{child.name}</span>
+            <span className="nav-label">{child.name}</span>
           </div>
           {depth < 5 && renderChildren(child.path, depth + 1)}
         </React.Fragment>
@@ -125,75 +140,80 @@ export const PaneTree: React.FC<PaneTreeProps> = ({
 
   return (
     <>
-      <div className="pane-tree" style={{ width }}>
-        {quickItems.map((item) => {
-          const k = normalizePathKey(item.path);
-          const isCur = k === currentKey;
-          const isExp = Boolean(expanded[k]);
-          const icon = pathIcons[item.path] || folderIcon;
-          return (
-            <React.Fragment key={item.path}>
+      <aside className="nav-pane" style={{ width }}>
+        {/* Quick Access */}
+        <button
+          type="button"
+          className="nav-group-header"
+          onClick={() => setQaOpen(!qaOpen)}
+        >
+          {qaOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          <Star size={14} color="#0067c0" strokeWidth={1.8} />
+          <span>クイック アクセス</span>
+        </button>
+
+        {qaOpen &&
+          quickItems.map((item) => {
+            const isCur = normalizePathKey(item.path) === currentKey;
+            const icon = pathIcons[item.path] || folderIcon;
+            return (
               <div
-                className={`tree-row${isCur ? " current" : ""}`}
-                style={{ paddingLeft: 4 }}
-                title={item.path}
+                key={item.path}
+                className={`nav-tree-row${isCur ? " current" : ""}`}
+                style={{ paddingLeft: 10 }}
+                title={`${item.path}\n（Ctrl+クリック / 中クリックで新しいタブ）`}
                 onClick={(e) => openPath(item.path, e)}
                 onAuxClick={(e) => {
                   if (e.button === 1) openPath(item.path, e);
                 }}
               >
-                <button
-                  type="button"
-                  className="tree-chevron"
-                  onClick={(e) => toggleExpand(item.path, e)}
-                >
-                  {isExp ? (
-                    <ChevronDown size={11} />
-                  ) : (
-                    <ChevronRight size={11} />
-                  )}
-                </button>
+                <span className="nav-chevron-spacer" />
                 {icon ? (
                   <img
                     src={icon}
                     alt=""
-                    className="tree-icon"
+                    className="nav-icon-img"
                     draggable={false}
                   />
                 ) : (
                   <Folder size={14} color="#e5a93c" />
                 )}
-                <span className="tree-label">{item.name}</span>
+                <span className="nav-label">{item.name}</span>
               </div>
-              {renderChildren(item.path, 1)}
-            </React.Fragment>
-          );
-        })}
+            );
+          })}
 
-        <div
-          className="tree-row"
-          style={{ paddingLeft: 4, marginTop: 2 }}
+        <div className="nav-separator" />
+
+        {/* PC / Drives with remaining-space capacity bars & expandable tree */}
+        <button
+          type="button"
+          className="nav-group-header"
           onClick={() => setPcOpen(!pcOpen)}
         >
-          <span className="tree-chevron">
-            {pcOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-          </span>
-          <Monitor size={14} color="#0067c0" style={{ flexShrink: 0 }} />
-          <span className="tree-label">PC</span>
-        </div>
+          {pcOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          <Monitor size={14} color="#0067c0" strokeWidth={1.8} />
+          <span>PC</span>
+        </button>
 
         {pcOpen &&
           drives.map((d) => {
             const dKey = normalizePathKey(d.path);
             const isExp = Boolean(expanded[dKey]);
             const isCur = dKey === currentKey;
+            const used = d.totalBytes > 0 ? d.totalBytes - d.freeBytes : 0;
+            const pct =
+              d.totalBytes > 0 ? Math.min(100, (used / d.totalBytes) * 100) : 0;
             const icon = pathIcons[d.path];
+
             return (
-              <React.Fragment key={d.path}>
+              <div key={d.path} className="nav-drive-block">
                 <div
-                  className={`tree-row${isCur ? " current" : ""}`}
-                  style={{ paddingLeft: 16 }}
-                  title={`${d.label} (${d.letter})`}
+                  className={`nav-tree-row${isCur ? " current" : ""}`}
+                  style={{ paddingLeft: 10 }}
+                  title={`${d.label} (${d.letter})\n空き領域: ${formatBytes(
+                    d.freeBytes
+                  )} / ${formatBytes(d.totalBytes)}`}
                   onClick={(e) => openPath(d.path, e)}
                   onAuxClick={(e) => {
                     if (e.button === 1) openPath(d.path, e);
@@ -201,35 +221,45 @@ export const PaneTree: React.FC<PaneTreeProps> = ({
                 >
                   <button
                     type="button"
-                    className="tree-chevron"
+                    className="nav-chevron-btn"
                     onClick={(e) => toggleExpand(d.path, e)}
                   >
                     {isExp ? (
-                      <ChevronDown size={11} />
+                      <ChevronDown size={12} />
                     ) : (
-                      <ChevronRight size={11} />
+                      <ChevronRight size={12} />
                     )}
                   </button>
                   {icon ? (
                     <img
                       src={icon}
                       alt=""
-                      className="tree-icon"
+                      className="nav-icon-img"
                       draggable={false}
                     />
                   ) : (
                     <HardDrive size={14} style={{ flexShrink: 0 }} />
                   )}
-                  <span className="tree-label">
+                  <span className="nav-label">
                     {d.label} ({d.letter})
                   </span>
                 </div>
+                {d.totalBytes > 0 && (
+                  <div className="nav-drive-bar-wrap">
+                    <div className="drive-meter-track">
+                      <div
+                        className={`drive-meter-fill${pct > 90 ? " danger" : ""}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
                 {renderChildren(d.path, 2)}
-              </React.Fragment>
+              </div>
             );
           })}
-      </div>
-      <div className="pane-tree-resizer" onMouseDown={startResize} />
+      </aside>
+      <div className="nav-pane-resizer" onMouseDown={startResize} />
     </>
   );
 };

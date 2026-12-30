@@ -19,17 +19,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { api } from "../api";
-import type {
-  DriveInfo,
-  FileEntry,
-  PaneState,
-  QuickAccessItem,
-  SortField,
-} from "../types";
+import type { FileEntry, PaneState, SortField } from "../types";
 import { useExplorerStore, visiblePaneCount } from "../store/explorerStore";
 import { formatBytes, formatDate, normalizePathKey } from "../utils";
 import { TabBar } from "./TabBar";
-import { PaneTree } from "./PaneTree";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 
 interface FolderSizeInfo {
@@ -41,21 +34,14 @@ interface FolderSizeInfo {
 interface ExplorerPaneProps {
   pane: PaneState;
   isActive: boolean;
-  quickItems: QuickAccessItem[];
-  drives: DriveInfo[];
-  pathIcons: Record<string, string>;
 }
 
 export const ExplorerPane: React.FC<ExplorerPaneProps> = ({
   pane,
   isActive,
-  quickItems,
-  drives,
-  pathIcons,
 }) => {
   const showHidden = useExplorerStore((s) => s.showHidden);
   const showFolderSizes = useExplorerStore((s) => s.showFolderSizes);
-  const showTreePane = useExplorerStore((s) => s.showTreePane);
   const layout = useExplorerStore((s) => s.layout);
   const tabGroups = useExplorerStore((s) => s.tabGroups);
   const activeGroupId = useExplorerStore((s) => s.activeGroupId);
@@ -918,22 +904,11 @@ export const ExplorerPane: React.FC<ExplorerPaneProps> = ({
       }}
       onDrop={(e) => executeFileDrop(e, activeTab.path)}
     >
-      {/* Compact Per-Pane Tab Bar */}
+      {/* Compact Windows 11 Connected Tab Bar */}
       <TabBar pane={pane} />
 
       <div className="pane-body">
-        {/* Per-Pane Classic Windows Folder Tree */}
-        {showTreePane && (
-          <PaneTree
-            paneId={pane.id}
-            currentPath={activeTab.path}
-            quickItems={quickItems}
-            drives={drives}
-            pathIcons={pathIcons}
-          />
-        )}
-
-        {/* Right: File List Area */}
+        {/* File List Area */}
         <div className="pane-list-col">
           {creatingKind && (
             <form

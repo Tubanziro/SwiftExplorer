@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import type { DriveInfo, QuickAccessItem } from "./types";
 import { useExplorerStore, visiblePaneCount } from "./store/explorerStore";
-import { MenuBar } from "./components/MenuBar";
+import { CommandBar } from "./components/CommandBar";
 import { HeaderNavBar } from "./components/HeaderNavBar";
+import { NavigationSidebar } from "./components/NavigationSidebar";
 import { ExplorerPane } from "./components/ExplorerPane";
 import { FooterBar } from "./components/FooterBar";
 import { MouseGestureOverlay } from "./components/MouseGestureOverlay";
@@ -31,7 +32,6 @@ export const App: React.FC = () => {
 
   const hydratedRef = useRef(false);
 
-  // Startup: load session, quick access, drives, and native Windows shell icons
   useEffect(() => {
     let active = true;
     (async () => {
@@ -61,7 +61,6 @@ export const App: React.FC = () => {
     };
   }, [hydrateSession]);
 
-  // Debounced auto-save session
   useEffect(() => {
     if (!hydratedRef.current) return;
     const timer = setTimeout(() => {
@@ -112,7 +111,7 @@ export const App: React.FC = () => {
     };
   }, [triggerDirRefresh]);
 
-  // Mouse Back / Forward side buttons (XButton1 = button 3, XButton2 = button 4)
+  // Mouse Back / Forward side buttons (XButton1 = 3, XButton2 = 4)
   useEffect(() => {
     const handleSideButtonDown = (e: MouseEvent) => {
       if (e.button !== 3 && e.button !== 4) return;
@@ -200,21 +199,27 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-shell">
-      <MenuBar quickItems={quickItems} />
-      <HeaderNavBar drives={drives} pathIcons={pathIcons} />
+      <CommandBar />
+      <HeaderNavBar />
 
-      <main className={`panes-grid layout-${layout}`}>
-        {visiblePanes.map((pane) => (
-          <ExplorerPane
-            key={`${activeGroup.id}-${pane.id}`}
-            pane={pane}
-            isActive={pane.id === activeGroup.activePaneId}
+      <div className="workspace">
+        {showTreePane && (
+          <NavigationSidebar
             quickItems={quickItems}
             drives={drives}
             pathIcons={pathIcons}
           />
-        ))}
-      </main>
+        )}
+        <main className={`panes-grid layout-${layout}`}>
+          {visiblePanes.map((pane) => (
+            <ExplorerPane
+              key={`${activeGroup.id}-${pane.id}`}
+              pane={pane}
+              isActive={pane.id === activeGroup.activePaneId}
+            />
+          ))}
+        </main>
+      </div>
 
       <FooterBar />
       <MouseGestureOverlay />

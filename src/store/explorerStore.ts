@@ -85,7 +85,7 @@ function sortTabsPinnedFirst(tabs: TabState[]): TabState[] {
 }
 
 interface PersistedSessionV2 {
-  version: 2;
+  version: 3;
   layout: SplitLayout;
   tabGroups: TabGroupWorkspace[];
   activeGroupId: string;
@@ -134,8 +134,9 @@ export interface ExplorerStore {
   deleteTabGroup: (groupId: string) => void;
   moveTabToGroup: (fromPaneId: string, tabId: string, targetGroupId: string) => void;
 
-  // Favorites
+  // Favorites / Bookmarks
   addFavorite: (name: string, path: string) => void;
+  renameFavorite: (id: string, name: string) => void;
   removeFavorite: (id: string) => void;
 
   // Layout & Pane
@@ -190,11 +191,7 @@ export interface ExplorerStore {
 }
 
 function makeDefaultGroups(fallbackPath: string): TabGroupWorkspace[] {
-  return [
-    createWorkspaceGroup("Group1", fallbackPath),
-    createWorkspaceGroup("Group2", "D:\\Programs"),
-    createWorkspaceGroup("Group3", "C:\\"),
-  ];
+  return [createWorkspaceGroup("Group1", fallbackPath)];
 }
 
 const BOOT_GROUPS = makeDefaultGroups("C:\\");
@@ -246,7 +243,7 @@ export const useExplorerStore = create<ExplorerStore>((set, get) => ({
     }
     try {
       const parsed = JSON.parse(rawJson) as Partial<PersistedSessionV2>;
-      if (parsed.version !== 2 || !Array.isArray(parsed.tabGroups) || parsed.tabGroups.length === 0) {
+      if (parsed.version !== 3 || !Array.isArray(parsed.tabGroups) || parsed.tabGroups.length === 0) {
         const defaults = makeDefaultGroups(fallbackPath);
         set({
           tabGroups: defaults,
@@ -336,7 +333,7 @@ export const useExplorerStore = create<ExplorerStore>((set, get) => ({
   exportSessionJson: () => {
     const s = get();
     const data: PersistedSessionV2 = {
-      version: 2,
+      version: 3,
       layout: s.layout,
       tabGroups: s.tabGroups,
       activeGroupId: s.activeGroupId,
@@ -482,11 +479,13 @@ export const useExplorerStore = create<ExplorerStore>((set, get) => ({
     get().pushToast(`タブを ${destName} へ移動しました`, "info");
   },
 
-  // === Favorites ===
+  // === Favorites / Bookmarks ===
   addFavorite: (name, path) => {
     const key = normalizePathKey(path);
     set((s) => {
-      if (s.favorites.some((f) => normalizePathKey(f.path) === key)) return s;
+      if (s.favorites.some((f) => normalizePathKey(f.path) === key)) {
+        return s;
+      }
       return {
         favorites: [
           ...s.favorites,
@@ -494,7 +493,20 @@ export const useExplorerStore = create<ExplorerStore>((set, get) => ({
         ],
       };
     });
-    get().pushToast(`お気に入りに追加しました: ${name || getTabTitle(path)}`, "success");
+    get().pushToast(
+      `ブックマークに追加しました: ${name || getTabTitle(path)}`,
+      "success"
+    );
+  },
+
+  renameFavorite: (id, name) => {
+    const clean = name.trim();
+    if (!clean) return;
+    set((s) => ({
+      favorites: s.favorites.map((f) =>
+        f.id === id ? { ...f, name: clean } : f
+      ),
+    }));
   },
 
   removeFavorite: (id) => {
@@ -592,7 +604,7 @@ export const useExplorerStore = create<ExplorerStore>((set, get) => ({
           const tab = createTab(path);
           return {
             ...pane,
-            tabs: sortTabsPinnedFirst([...pane.tabs, tab]),
+            tabs: [...pane.tabs, tab],
             activeTabId: activate ? tab.id : pane.activeTabId,
           };
         }),
@@ -684,7 +696,7 @@ export const useExplorerStore = create<ExplorerStore>((set, get) => ({
           const updated = pane.tabs.map((t) =>
             t.id === tabId ? { ...t, pinned: !t.pinned } : t
           );
-          return { ...pane, tabs: sortTabsPinnedFirst(updated) };
+          return { ...pane, tabs: updated };
         }),
       })),
     }));
@@ -737,7 +749,7 @@ export const useExplorerStore = create<ExplorerStore>((set, get) => ({
           const nextTabs = [...pane.tabs];
           const [moved] = nextTabs.splice(fromIdx, 1);
           nextTabs.splice(toIdx, 0, moved);
-          return { ...pane, tabs: sortTabsPinnedFirst(nextTabs) };
+          return { ...pane, tabs: nextTabs };
         }),
       })),
     }));

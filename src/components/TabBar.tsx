@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Copy, Folder, Pin, PinOff, Plus, X } from "lucide-react";
+import { Copy, Folder, Pin, PinOff, Plus } from "lucide-react";
 import type { PaneState, TabState } from "../types";
 import { useExplorerStore, visiblePaneCount } from "../store/explorerStore";
 import { normalizePathKey } from "../utils";
@@ -26,6 +26,7 @@ export const TabBar: React.FC<TabBarProps> = ({ pane }) => {
   const removeDuplicateTabsInPane = useExplorerStore(
     (s) => s.removeDuplicateTabsInPane
   );
+  const pushToast = useExplorerStore((s) => s.pushToast);
 
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
@@ -86,7 +87,10 @@ export const TabBar: React.FC<TabBarProps> = ({ pane }) => {
     }
 
     if (otherGroups.length > 0) {
-      items.push({ type: "separator" }, { type: "label", label: "別タブグループへ移動" });
+      items.push(
+        { type: "separator" },
+        { type: "label", label: "別タブグループへ移動" }
+      );
       for (const g of otherGroups) {
         items.push({
           label: `${g.name} へ移動`,
@@ -158,7 +162,7 @@ export const TabBar: React.FC<TabBarProps> = ({ pane }) => {
   return (
     <>
       <div
-        className="pane-tabstrip"
+        className="win-tabstrip"
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes("application/x-swiftexplorer-tab")) {
             e.preventDefault();
@@ -166,7 +170,7 @@ export const TabBar: React.FC<TabBarProps> = ({ pane }) => {
         }}
         onDrop={(e) => handleTabDrop(e)}
       >
-        <div className="pane-tabstrip-scroll">
+        <div className="win-tabstrip-scroll">
           {pane.tabs.map((tab) => {
             const isActive = tab.id === pane.activeTabId;
             const isDup = duplicateTabIds.has(tab.id);
@@ -185,70 +189,67 @@ export const TabBar: React.FC<TabBarProps> = ({ pane }) => {
                   }
                 }}
                 onDrop={(e) => handleTabDrop(e, tab)}
-                className={`pane-tab${isActive ? " active" : ""}${
+                className={`win-tab${isActive ? " active" : ""}${
                   tab.pinned ? " pinned" : ""
-                }${isDup ? " is-duplicate" : ""}`}
-                title={`${tab.path}${tab.pinned ? " [ピン止め]" : ""}${
-                  isDup ? " [重複タブ]" : ""
                 }`}
+                title={`${tab.path}\n（ダブルクリック: ピン止め切替 / ホイールクリック: 閉じる）${
+                  tab.pinned ? " [ピン止め]" : ""
+                }${isDup ? " [重複タブ]" : ""}`}
                 onClick={() => setActiveTab(pane.id, tab.id)}
-                onAuxClick={(e) => {
-                  if (e.button === 1 && !tab.pinned) {
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  togglePinTab(pane.id, tab.id);
+                }}
+                onMouseDown={(e) => {
+                  if (e.button === 1) {
                     e.preventDefault();
-                    closeTab(pane.id, tab.id);
+                  }
+                }}
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    if (tab.pinned) {
+                      pushToast("ピン止めタブは保護されています", "info");
+                    } else {
+                      closeTab(pane.id, tab.id);
+                    }
                   }
                 }}
                 onContextMenu={(e) => openTabContextMenu(e, tab)}
               >
-                {tab.pinned ? (
+                {tab.pinned && (
                   <Pin
-                    size={11}
-                    color="#0067c0"
+                    size={12}
+                    color="#d93025"
+                    fill="#d93025"
                     style={{ flexShrink: 0 }}
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      togglePinTab(pane.id, tab.id);
-                    }}
                   />
-                ) : folderIconUrl ? (
+                )}
+                {folderIconUrl ? (
                   <img
                     src={folderIconUrl}
                     alt=""
-                    className="pane-tab-icon"
+                    className="win-tab-icon"
                     draggable={false}
                   />
                 ) : (
                   <Folder size={13} color="#e5a93c" style={{ flexShrink: 0 }} />
                 )}
 
-                <span className="pane-tab-title">{tab.title}</span>
-
-                {!tab.pinned && pane.tabs.length > 1 && (
-                  <button
-                    type="button"
-                    className="pane-tab-close"
-                    title="閉じる"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      closeTab(pane.id, tab.id);
-                    }}
-                  >
-                    <X size={10} />
-                  </button>
-                )}
+                <span className="win-tab-title">{tab.title}</span>
               </div>
             );
           })}
 
           <button
             type="button"
-            className="pane-tab-add"
-            title="新しいタブ (Ctrl+T)"
+            className="win-tab-add"
+            title="新しいタブを開く (Ctrl+T)"
             onClick={() =>
               openTab(pane.id, activeTab?.path || "C:\\", { activate: true })
             }
           >
-            <Plus size={12} />
+            <Plus size={14} strokeWidth={1.8} />
           </button>
         </div>
       </div>
