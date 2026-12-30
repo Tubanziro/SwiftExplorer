@@ -1,0 +1,320 @@
+/* ==========================================================================
+   SwiftExplorer — Elevated Windows 11 Fluent + Power-User Design System
+   Light & Dark Dual Theme • Crisp Mica Elevation • Precision Ergonomics
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surface Elevation Hierarchy (Mica-inspired cool neutral tones) */
+  --surface-commandbar: #f3f5f9;
+  --surface-navbar: #f8f9fc;
+  --surface-bookmarkbar: #f4f6fa;
+  --surface-sidebar: #f3f5f8;
+  --surface-details: #f6f8fb;
+  --surface-tabstrip: #ebeff5;
+  --surface-canvas: #ffffff;
+  --surface-canvas-subtle: #fafbfd;
+  --surface-statusbar: #f3f5f9;
+  --surface-input: #ffffff;
+  --surface-input-hover: #fcfdff;
+  --surface-card: #ffffff;
+  --surface-pill-bg: rgba(15, 23, 42, 0.055);
+  --surface-menu: rgba(252, 253, 255, 0.96);
+  --surface-hud: rgba(255, 255, 255, 0.94);
+
+  /* Tab Surfaces */
+  --tab-bg: rgba(255, 255, 255, 0.52);
+  --tab-hover-bg: rgba(255, 255, 255, 0.85);
+  --tab-active-bg: #ffffff;
+  --tab-border: rgba(15, 23, 42, 0.075);
+  --tab-active-border: rgba(0, 103, 192, 0.24);
+  --tab-active-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 0 0 0.5px rgba(15, 23, 42, 0.04);
+
+  /* Borders & Dividers */
+  --border: rgba(15, 23, 42, 0.085);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --input-border: rgba(15, 23, 42, 0.14);
+  --input-border-bottom: rgba(15, 23, 42, 0.34);
+  --border-col: rgba(15, 23, 42, 0.07);
+  --splitter: #dde2ea;
+  --splitter-hover: rgba(0, 103, 192, 0.28);
+
+  /* Interactive States */
+  --hover: rgba(15, 23, 42, 0.05);
+  --active-press: rgba(15, 23, 42, 0.09);
+  --row-hover: rgba(0, 103, 192, 0.055);
+  --row-selected: rgba(0, 103, 192, 0.13);
+  --row-selected-hover: rgba(0, 103, 192, 0.17);
+  --row-selected-border: rgba(0, 103, 192, 0.36);
+  --row-selected-inactive: rgba(15, 23, 42, 0.075);
+  --row-selected-inactive-border: rgba(15, 23, 42, 0.14);
+  --nav-selected: rgba(0, 103, 192, 0.09);
+
+  /* Typography */
+  --text: #161b22;
+  --text-sub: #525d6b;
+  --text-muted: #768291;
+
+  /* Semantic & Accent Colors */
+  --accent: #0067c0;
+  --accent-hover: #0057a3;
+  --accent-soft: rgba(0, 103, 192, 0.11);
+  --accent-soft-border: rgba(0, 103, 192, 0.3);
+  --accent-glow: rgba(0, 103, 192, 0.22);
+  --danger: #c42b1c;
+  --danger-soft: rgba(196, 43, 28, 0.1);
+  --warning: #c87d0a;
+  --warning-soft: rgba(200, 125, 10, 0.14);
+  --success: #0f7b0f;
+  --success-soft: rgba(15, 123, 15, 0.1);
+
+  /* Relative Size Bars */
+  --sizebar-dir: rgba(0, 103, 192, 0.13);
+  --sizebar-file: rgba(100, 116, 139, 0.13);
+
+  /* Drive Meter */
+  --meter-track: rgba(15, 23, 42, 0.1);
+  --meter-ok: linear-gradient(90deg, #1b88d8, #38bdf8);
+  --meter-warn: linear-gradient(90deg, #d97706, #f59e0b);
+  --meter-danger: linear-gradient(90deg, #dc2626, #ef4444);
+
+  /* Shadows & Scrollbar */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-menu: 0 10px 28px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-modal: 0 24px 56px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08);
+  --backdrop: rgba(15, 23, 42, 0.28);
+  --scrollbar: rgba(15, 23, 42, 0.2);
+  --scrollbar-hover: rgba(15, 23, 42, 0.36);
+
+  /* Fonts */
+  --font-win: "Segoe UI Variable", "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", monospace;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surface Elevation Hierarchy (Refined Mica Charcoal) */
+  --surface-commandbar: #1c2026;
+  --surface-navbar: #1f242c;
+  --surface-bookmarkbar: #1b2027;
+  --surface-sidebar: #181c22;
+  --surface-details: #181c22;
+  --surface-tabstrip: #181d24;
+  --surface-canvas: #13161b;
+  --surface-canvas-subtle: #161a21;
+  --surface-statusbar: #1a1e24;
+  --surface-input: #14181e;
+  --surface-input-hover: #171c23;
+  --surface-card: #1f242c;
+  --surface-pill-bg: rgba(255, 255, 255, 0.055);
+  --surface-menu: rgba(31, 36, 44, 0.96);
+  --surface-hud: rgba(28, 33, 41, 0.94);
+
+  /* Tab Surfaces */
+  --tab-bg: rgba(255, 255, 255, 0.04);
+  --tab-hover-bg: rgba(255, 255, 255, 0.085);
+  --tab-active-bg: #252c37;
+  --tab-border: rgba(255, 255, 255, 0.06);
+  --tab-active-border: rgba(76, 194, 255, 0.34);
+  --tab-active-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+
+  /* Borders & Dividers */
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --input-border: rgba(255, 255, 255, 0.12);
+  --input-border-bottom: rgba(255, 255, 255, 0.28);
+  --border-col: rgba(255, 255, 255, 0.07);
+  --splitter: #252b34;
+  --splitter-hover: rgba(76, 194, 255, 0.32);
+
+  /* Interactive States */
+  --hover: rgba(255, 255, 255, 0.065);
+  --active-press: rgba(255, 255, 255, 0.11);
+  --row-hover: rgba(76, 194, 255, 0.07);
+  --row-selected: rgba(76, 194, 255, 0.17);
+  --row-selected-hover: rgba(76, 194, 255, 0.22);
+  --row-selected-border: rgba(76, 194, 255, 0.42);
+  --row-selected-inactive: rgba(255, 255, 255, 0.08);
+  --row-selected-inactive-border: rgba(255, 255, 255, 0.15);
+  --nav-selected: rgba(76, 194, 255, 0.12);
+
+  /* Typography */
+  --text: #eef2f6;
+  --text-sub: #a3afbf;
+  --text-muted: #768395;
+
+  /* Semantic & Accent Colors */
+  --accent: #4cc2ff;
+  --accent-hover: #6ad0ff;
+  --accent-soft: rgba(76, 194, 255, 0.15);
+  --accent-soft-border: rgba(76, 194, 255, 0.38);
+  --accent-glow: rgba(76, 194, 255, 0.24);
+  --danger: #ff6b6b;
+  --danger-soft: rgba(255, 107, 107, 0.14);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.15);
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.14);
+
+  /* Relative Size Bars */
+  --sizebar-dir: rgba(76, 194, 255, 0.16);
+  --sizebar-file: rgba(148, 163, 184, 0.16);
+
+  /* Drive Meter */
+  --meter-track: rgba(255, 255, 255, 0.1);
+  --meter-ok: linear-gradient(90deg, #38bdf8, #4cc2ff);
+  --meter-warn: linear-gradient(90deg, #f59e0b, #fbbf24);
+  --meter-danger: linear-gradient(90deg, #ef4444, #f87171);
+
+  /* Shadows & Scrollbar */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-menu: 0 14px 36px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-modal: 0 28px 64px rgba(0, 0, 0, 0.62), 0 4px 16px rgba(0, 0, 0, 0.36);
+  --backdrop: rgba(0, 0, 0, 0.55);
+  --scrollbar: rgba(255, 255, 255, 0.18);
+  --scrollbar-hover: rgba(255, 255, 255, 0.34);
+}
+
+/* ==========================================================================
+   Animations & Keyframes
+   ========================================================================== */
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes shimmerSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==========================================================================
+   Base Reset
+   ========================================================================== */
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--surface-canvas);
+  color: var(--text);
+  font-family: var(--font-win);
+  font-size: 12px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+
+input,
+select,
+textarea {
+  user-select: text;
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: default;
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar);
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-hover);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-family: var(--font-win);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-sub);
+  background: var(--surface-pill-bg);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 0 var(--border);
+}
+

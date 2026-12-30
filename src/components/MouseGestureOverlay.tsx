@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useExplorerStore } from "../store/explorerStore";
+import {
+  computeGestureDirection,
+  INITIAL_MOUSE_GESTURE_STATE,
+  stepMouseGesture,
+  type MouseGestureEffect,
+  type MouseGestureState,
+} from "../models/mouseGesture";
+import { isAnyModalOpen, useExplorerStore } from "../store/explorerStore";
 import type { GestureActionId } from "../types";
 import { GESTURE_ACTION_LABELS, getParentDir, patternToArrows } from "../utils";
 
@@ -14,27 +21,23 @@ export const MouseGestureOverlay: React.FC = () => {
   const [pattern, setPattern] = useState("");
 
   const stateRef = useRef<{
-    tracking: boolean;
-    engaged: boolean;
+    machine: MouseGestureState;
     startX: number;
     startY: number;
     lastAnchorX: number;
     lastAnchorY: number;
-    pattern: string;
     points: Point[];
     targetPaneId: string | null;
-    suppressNextContextMenu: boolean;
+    suppressTimer: ReturnType<typeof setTimeout> | null;
   }>({
-    tracking: false,
-    engaged: false,
+    machine: INITIAL_MOUSE_GESTURE_STATE,
     startX: 0,
     startY: 0,
     lastAnchorX: 0,
     lastAnchorY: 0,
-    pattern: "",
     points: [],
     targetPaneId: null,
-    suppressNextContextMenu: false,
+    suppressTimer: null,
   });
 
   useEffect(() => {
@@ -66,7 +69,7 @@ export const MouseGestureOverlay: React.FC = () => {
           break;
         case "tab.close":
           if (activeTab.pinned) {
-            s.pushToast("ピン止めタブは保護されています", "info");
+            s.pushToast("ロック中のタブは保護されています", "info");
           } else {
             s.closeTab(pane.id, activeTab.id);
           }
@@ -83,7 +86,9 @@ export const MouseGestureOverlay: React.FC = () => {
         case "tab.pin":
           s.togglePinTab(pane.id, activeTab.id);
           s.pushToast(
-            activeTab.pinned ? "ピン止めを解除しました" : "タブをピン止めしました",
+            activeTab.pinned
+              ? "タブのロックを解除しました"
+              : "タブをロックしました",
             "info"
           );
           break;
@@ -111,115 +116,144 @@ export const MouseGestureOverlay: React.FC = () => {
       }
     };
 
+    const applyEffects = (
+      effects: MouseGestureEffect[],
+      e?: MouseEvent,
+      paneId?: string
+    ) => {
+      const st = stateRef.current;
+      for (const fx of effects) {
+        switch (fx.type) {
+          case "ShowOverlay":
+            setActive(true);
+            break;
+          case "HideOverlay":
+            setActive(false);
+            setPoints([]);
+            setPattern("");
+            break;
+          case "ScheduleSuppressClear":
+            if (st.suppressTimer) clearTimeout(st.suppressTimer);
+            st.suppressTimer = setTimeout(() => {
+              st.suppressTimer = null;
+              const next = stepMouseGesture(st.machine, {
+                type: "SuppressTimeout",
+              });
+              st.machine = next.state;
+            }, 120);
+            break;
+          case "PreventContextMenu":
+            if (st.suppressTimer) {
+              clearTimeout(st.suppressTimer);
+              st.suppressTimer = null;
+            }
+            e?.preventDefault();
+            e?.stopPropagation();
+            break;
+          case "ExecuteAction": {
+            const targetPane =
+              paneId ?? useExplorerStore.getState().getActiveGroup().activePaneId;
+            executeAction(fx.action as GestureActionId, targetPane);
+            break;
+          }
+        }
+      }
+    };
+
     const onMouseDown = (e: MouseEvent) => {
       if (e.button !== 2) return;
       const store = useExplorerStore.getState();
-      if (!store.gesturesEnabled || store.settingsOpen) return;
+      const enabled = store.gesturesEnabled && !isAnyModalOpen(store);
 
-      const paneEl = (e.target as HTMLElement | null)?.closest("[data-pane-id]");
-      const paneId =
-        paneEl?.getAttribute("data-pane-id") ?? store.getActiveGroup().activePaneId;
-
-      stateRef.current = {
-        tracking: true,
-        engaged: false,
-        startX: e.clientX,
-        startY: e.clientY,
-        lastAnchorX: e.clientX,
-        lastAnchorY: e.clientY,
-        pattern: "",
-        points: [{ x: e.clientX, y: e.clientY }],
-        targetPaneId: paneId,
-        suppressNextContextMenu: false,
-      };
+      const st = stateRef.current;
+      const res = stepMouseGesture(st.machine, {
+        type: "RightDown",
+        enabled,
+      });
+      st.machine = res.state;
+      if (st.machine.phase === "Tracking") {
+        const paneEl = (e.target as HTMLElement | null)?.closest("[data-pane-id]");
+        st.targetPaneId =
+          paneEl?.getAttribute("data-pane-id") ??
+          store.getActiveGroup().activePaneId;
+        st.startX = e.clientX;
+        st.startY = e.clientY;
+        st.lastAnchorX = e.clientX;
+        st.lastAnchorY = e.clientY;
+        st.points = [{ x: e.clientX, y: e.clientY }];
+      }
+      applyEffects(res.effects, e);
     };
 
     const onMouseMove = (e: MouseEvent) => {
       const st = stateRef.current;
-      if (!st.tracking) return;
-      if ((e.buttons & 2) === 0) {
-        st.tracking = false;
-        setActive(false);
+      if (st.machine.phase !== "Tracking" && st.machine.phase !== "Engaged") {
         return;
       }
 
+      const buttonHeld = (e.buttons & 2) !== 0;
+      const distFromStart = Math.hypot(
+        e.clientX - st.startX,
+        e.clientY - st.startY
+      );
       const threshold = useExplorerStore.getState().gestureThreshold;
-      const dxTotal = e.clientX - st.startX;
-      const dyTotal = e.clientY - st.startY;
+      const segmentDir = computeGestureDirection(
+        e.clientX - st.lastAnchorX,
+        e.clientY - st.lastAnchorY,
+        threshold
+      );
 
-      if (!st.engaged && Math.hypot(dxTotal, dyTotal) >= 14) {
-        st.engaged = true;
-        setActive(true);
-      }
+      const res = stepMouseGesture(st.machine, {
+        type: "Move",
+        buttonHeld,
+        distFromStart,
+        segmentDir,
+      });
+      st.machine = res.state;
+      applyEffects(res.effects, e);
 
-      if (!st.engaged) return;
+      if (st.machine.phase !== "Engaged") return;
 
       st.points.push({ x: e.clientX, y: e.clientY });
       if (st.points.length > 260) {
         st.points = st.points.slice(-260);
       }
-
-      const dx = e.clientX - st.lastAnchorX;
-      const dy = e.clientY - st.lastAnchorY;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist >= threshold) {
-        const dir =
-          Math.abs(dx) > Math.abs(dy)
-            ? dx > 0
-              ? "R"
-              : "L"
-            : dy > 0
-            ? "D"
-            : "U";
-
-        if (st.pattern[st.pattern.length - 1] !== dir) {
-          st.pattern += dir;
-          setPattern(st.pattern);
-        }
+      if (segmentDir) {
         st.lastAnchorX = e.clientX;
         st.lastAnchorY = e.clientY;
       }
-
+      setPattern(st.machine.pattern);
       setPoints([...st.points]);
     };
 
     const onMouseUp = (e: MouseEvent) => {
       if (e.button !== 2) return;
       const st = stateRef.current;
-      if (!st.tracking) return;
-      st.tracking = false;
-
-      if (st.engaged) {
-        st.suppressNextContextMenu = true;
-        setTimeout(() => {
-          stateRef.current.suppressNextContextMenu = false;
-        }, 120);
-
-        const pat = st.pattern;
-        const paneId =
-          st.targetPaneId ?? useExplorerStore.getState().getActiveGroup().activePaneId;
-        setActive(false);
-        setPoints([]);
-        setPattern("");
-
-        if (pat) {
-          const binding = useExplorerStore
-            .getState()
-            .gestures.find((g) => g.pattern === pat);
-          if (binding) {
-            executeAction(binding.action, paneId);
-          }
-        }
+      if (st.machine.phase !== "Tracking" && st.machine.phase !== "Engaged") {
+        return;
       }
+
+      const matched = st.machine.pattern
+        ? useExplorerStore
+            .getState()
+            .gestures.find((g) => g.pattern === st.machine.pattern)
+        : undefined;
+      const paneId =
+        st.targetPaneId ?? useExplorerStore.getState().getActiveGroup().activePaneId;
+
+      const res = stepMouseGesture(st.machine, {
+        type: "RightUp",
+        matchedAction: matched?.action ?? null,
+      });
+      st.machine = res.state;
+      applyEffects(res.effects, e, paneId);
     };
 
     const onContextMenu = (e: MouseEvent) => {
-      if (stateRef.current.suppressNextContextMenu) {
-        e.preventDefault();
-        e.stopPropagation();
-        stateRef.current.suppressNextContextMenu = false;
-      }
+      const st = stateRef.current;
+      const res = stepMouseGesture(st.machine, { type: "ContextMenu" });
+      st.machine = res.state;
+      applyEffects(res.effects, e);
     };
 
     window.addEventListener("mousedown", onMouseDown, true);
@@ -228,6 +262,10 @@ export const MouseGestureOverlay: React.FC = () => {
     window.addEventListener("contextmenu", onContextMenu, true);
 
     return () => {
+      if (stateRef.current.suppressTimer) {
+        clearTimeout(stateRef.current.suppressTimer);
+        stateRef.current.suppressTimer = null;
+      }
       window.removeEventListener("mousedown", onMouseDown, true);
       window.removeEventListener("mousemove", onMouseMove, true);
       window.removeEventListener("mouseup", onMouseUp, true);
@@ -236,10 +274,16 @@ export const MouseGestureOverlay: React.FC = () => {
   }, []);
 
   const gestures = useExplorerStore((s) => s.gestures);
+  const resolvedTheme = useExplorerStore((s) => s.resolvedTheme);
   if (!active) return null;
 
   const matched = gestures.find((g) => g.pattern === pattern);
   const polylinePoints = points.map((p) => `${p.x},${p.y}`).join(" ");
+  const trailStroke = resolvedTheme === "dark" ? "#4cc2ff" : "#0067c0";
+  const trailGlow =
+    resolvedTheme === "dark"
+      ? "rgba(76, 194, 255, 0.25)"
+      : "rgba(0, 103, 192, 0.22)";
 
   return (
     <div className="gesture-overlay">
@@ -247,15 +291,15 @@ export const MouseGestureOverlay: React.FC = () => {
         <polyline
           points={polylinePoints}
           fill="none"
-          stroke="rgba(0, 103, 192, 0.22)"
-          strokeWidth={7}
+          stroke={trailGlow}
+          strokeWidth={8}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
         <polyline
           points={polylinePoints}
           fill="none"
-          stroke="#0067c0"
+          stroke={trailStroke}
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"

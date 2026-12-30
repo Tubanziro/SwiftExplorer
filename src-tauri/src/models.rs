@@ -77,4 +77,97 @@ pub struct OpResult {
     pub ok: bool,
     pub message: String,
     pub affected: Vec<String>,
+    #[serde(default)]
+    pub pairs: Vec<(String, String)>,
+    #[serde(default)]
+    pub had_overwrite: bool,
+}
+
+/// What the page needs to know about files dropped from another application.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DropInspection {
+    pub ctrl: bool,
+    pub shift: bool,
+    pub dirs: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClipboardFilesResult {
+    pub mode: String, // "copy" | "cut"
+    pub paths: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictItem {
+    pub name: String,
+    pub src_path: String,
+    pub dst_path: String,
+    pub is_dir: bool,
+    pub src_size: u64,
+    pub dst_size: u64,
+    pub src_modified_ms: i64,
+    pub dst_modified_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferProgressEvent {
+    pub job_id: String,
+    pub is_move: bool,
+    pub current_file: String,
+    pub done_bytes: u64,
+    pub total_bytes: u64,
+    pub done_files: u64,
+    pub total_files: u64,
+    pub speed_bps: u64,
+    pub status: String, // "running" | "done" | "cancelled" | "error"
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ZipEntryInfo {
+    pub name: String,
+    pub is_dir: bool,
+    pub size: u64,
+    pub compressed_size: u64,
+    pub modified: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilePreviewResult {
+    pub kind: String, // "text" | "binary" | "too_large"
+    pub text: Option<String>,
+    pub total_bytes: u64,
+    pub truncated: bool,
+    pub line_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageMetadataResult {
+    pub width: u32,
+    pub height: u32,
+    pub format: String,
+    pub camera_make: Option<String>,
+    pub camera_model: Option<String>,
+    pub date_taken: Option<String>,
+    pub iso: Option<u32>,
+    pub f_number: Option<String>,
+    pub exposure_time: Option<String>,
+    pub focal_length: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchBatchEvent {
+    pub pane_id: String,
+    pub search_id: u64,
+    pub entries: Vec<FileEntry>,
+    pub scanned_dirs: u64,
+    pub done: bool,
+    pub truncated: bool,
 }

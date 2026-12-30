@@ -1,0 +1,337 @@
+﻿/* ==========================================================================
+   Windows 11 Standard "PC" View (Devices & Drives Grid)
+   ========================================================================== */
+
+.pc-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 18px 20px;
+  background: var(--surface-canvas);
+}
+
+.pc-section-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 2px 8px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.pc-section-header:hover {
+  opacity: 0.85;
+}
+
+.pc-section-line {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  margin-left: 6px;
+}
+
+.pc-drives-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 4px 0 12px 10px;
+}
+
+.pc-drive-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 248px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  transition: background 0.1s ease, border-color 0.1s ease;
+}
+
+.pc-drive-card:hover {
+  background: var(--row-hover);
+  border-color: var(--border);
+}
+
+.pc-drive-card.selected {
+  background: var(--row-selected);
+  border-color: var(--row-selected-border);
+}
+
+.pc-drive-icon-wrap {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pc-drive-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.pc-drive-title {
+  font-size: 12px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-drive-bar-track {
+  height: 11px;
+  width: 100%;
+  background: #e6e6e6;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 1.5px;
+  overflow: hidden;
+}
+
+[data-theme="dark"] .pc-drive-bar-track {
+  background: #252b34;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.pc-drive-bar-fill {
+  height: 100%;
+  background: #26a0da;
+  transition: width 0.25s ease;
+}
+
+.pc-drive-bar-fill.danger {
+  background: #da2626;
+}
+
+.pc-drive-free {
+  font-size: 11px;
+  color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Downloads Date Group Headers (Windows 11 Explorer Style)
+   ========================================================================== */
+
+.date-group-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 6px 12px 2px 6px;
+}
+
+.date-group-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  transition: background 0.1s ease;
+}
+
+.date-group-btn:hover {
+  background: var(--hover);
+}
+
+.date-group-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.date-group-line {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  margin-left: 6px;
+}
+
+
+/* ==========================================================================
+   Image & Video Thumbnails (Details Mini, Grid Tiles, Details Inspector)
+   ========================================================================== */
+
+.thumb-mini-wrap {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--surface-pill-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+}
+
+.thumb-mini-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumb-mini-play {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.thumb-tile-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--surface-pill-bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+
+.thumb-tile-frame.medium {
+  width: 84px;
+  height: 58px;
+}
+
+.thumb-tile-frame.large {
+  width: 114px;
+  height: 82px;
+}
+
+.thumb-tile-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.thumb-tile-icon-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.thumb-tile-icon-box.medium {
+  height: 58px;
+}
+
+.thumb-tile-icon-box.large {
+  height: 82px;
+}
+
+.thumb-video-badge {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.74);
+  backdrop-filter: blur(4px);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.details-preview-frame {
+  position: relative;
+  width: 100%;
+  max-height: 168px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--surface-pill-bg);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.details-preview-img {
+  max-width: 100%;
+  max-height: 168px;
+  object-fit: contain;
+  display: block;
+}
+
+/* ==========================================================================
+   Windows Shell Icon Overlays (TortoiseGit, OneDrive, Shortcuts, etc.)
+   ========================================================================== */
+
+.icon-overlay-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.icon-overlay-wrap.small {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-overlay-badge {
+  position: absolute;
+  pointer-events: none;
+}
+
+.icon-overlay-badge.small {
+  inset: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.icon-overlay-badge.large {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.icon-overlay-badge.thumb {
+  left: 3px;
+  bottom: 3px;
+  width: 20px;
+  height: 20px;
+}
+
+
+
+/* Cloud-only preview guard inside DetailsPanel */
+.details-cloud-guard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 0;
+}

@@ -1,13 +1,15 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface ContextMenuItem {
-  type?: "item" | "separator" | "label";
+  type?: "item" | "separator" | "label" | "custom";
   label?: string;
+  title?: string;
   icon?: React.ReactNode;
   shortcut?: string;
   danger?: boolean;
   disabled?: boolean;
   onClick?: () => void;
+  render?: (close: () => void) => React.ReactNode;
 }
 
 interface ContextMenuProps {
@@ -15,6 +17,8 @@ interface ContextMenuProps {
   y: number;
   items: ContextMenuItem[];
   onClose: () => void;
+  /** The button that opened the menu. A press on it is left to its own click handler. */
+  trigger?: HTMLElement | null;
 }
 
 export const ContextMenu: React.FC<ContextMenuProps> = ({
@@ -22,8 +26,11 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   y,
   items,
   onClose,
+  trigger,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
+  const latest = useRef({ onClose, trigger });
+  latest.current = { onClose, trigger };
   const [pos, setPos] = useState({ left: x, top: y });
 
   useLayoutEffect(() => {
@@ -37,12 +44,17 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        onClose();
-      }
+      const target = e.target as Node;
+      // Closing here as well would make the click that follows open the menu again
+      if (latest.current.trigger?.contains(target)) return;
+      if (ref.current && !ref.current.contains(target)) latest.current.onClose();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape" || e.isComposing) return;
+      // Only the menu closes; the selection, dialog or search below it stays
+      e.preventDefault();
+      e.stopPropagation();
+      latest.current.onClose();
     };
     window.addEventListener("mousedown", onDown, true);
     window.addEventListener("keydown", onKey, true);
@@ -50,7 +62,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       window.removeEventListener("mousedown", onDown, true);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div
@@ -70,12 +82,16 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             </div>
           );
         }
+        if (item.type === "custom" && item.render) {
+          return <React.Fragment key={idx}>{item.render(onClose)}</React.Fragment>;
+        }
         return (
           <button
             key={idx}
             type="button"
             className={`ctx-item${item.danger ? " danger" : ""}`}
             disabled={item.disabled}
+            title={item.title}
             onClick={() => {
               onClose();
               item.onClick?.();

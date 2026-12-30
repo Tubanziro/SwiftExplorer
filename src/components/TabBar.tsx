@@ -1,8 +1,19 @@
-import React, { useMemo, useState } from "react";
-import { Copy, Folder, Pin, PinOff, Plus } from "lucide-react";
+import React, { useRef, useState } from "react";
+import {
+  Archive,
+  Copy,
+  Folder,
+  History,
+  Lock,
+  LockOpen,
+  Monitor,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import type { PaneState, TabState } from "../types";
 import { useExplorerStore, visiblePaneCount } from "../store/explorerStore";
-import { normalizePathKey } from "../utils";
+import { isPcPath, isZipVirtualPath } from "../utils";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 
 interface TabBarProps {
@@ -19,19 +30,25 @@ export const TabBar: React.FC<TabBarProps> = ({ pane }) => {
   const openTab = useExplorerStore((s) => s.openTab);
   const duplicateTab = useExplorerStore((s) => s.duplicateTab);
   const closeTab = useExplorerStore((s) => s.closeTab);
+  const closedTabs = useExplorerStore((s) => s.closedTabs);
+  const reopenClosedTab = useExplorerStore((s) => s.reopenClosedTab);
+  const clearClosedTabs = useExplorerStore((s) => s.clearClosedTabs);
+  const reopenShortcut = useExplorerStore((s) => s.getShortcut("reopenTab"));
   const togglePinTab = useExplorerStore((s) => s.togglePinTab);
   const moveTabToPane = useExplorerStore((s) => s.moveTabToPane);
   const moveTabToGroup = useExplorerStore((s) => s.moveTabToGroup);
-  const reorderTab = useExplorerStore((s) => s.reorderTab);
   const removeDuplicateTabsInPane = useExplorerStore(
     (s) => s.removeDuplicateTabsInPane
   );
+  const duplicateCount = useExplorerStore((s) => s.countDuplicateTabsInPane(pane.id));
+  const setInternalDrag = useExplorerStore((s) => s.setInternalDrag);
   const pushToast = useExplorerStore((s) => s.pushToast);
 
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
     items: ContextMenuItem[];
+    trigger?: HTMLElement;
   } | null>(null);
 
   const activeGroup =
@@ -40,20 +57,81 @@ export const TabBar: React.FC<TabBarProps> = ({ pane }) => {
   const activeTab = pane.tabs.find((t) => t.id === pane.activeTabId);
   const folderIconUrl = shellTypes["__dir__"]?.smallIcon;
 
-  const { duplicateTabIds, duplicateCount } = useMemo(() => {
-    const seen = new Set<string>();
-    const dupIds = new Set<string>();
-    for (const t of pane.tabs) {
-      if (t.pinned) seen.add(normalizePathKey(t.path));
+  const stripRef = useRef<HTMLDivElement>(null);
+  const focusActiveTab = () => {
+    // The strip shows the new state only after React has rendered it
+    requestAnimationFrame(() =>
+      stripRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus()
+    );
+  };
+
+  const closeUnlessPinned = (tab: TabState) => {
+    if (tab.pinned) pushToast("ロック中のタブは保護されています", "info");
+    else closeTab(pane.id, tab.id);
+  };
+
+  const onTabKeyDown = (e: React.KeyboardEvent, tab: TabState, index: number) => {
+    if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+    const last = pane.tabs.length - 1;
+    let next: number | null = null;
+    switch (e.key) {
+      case "ArrowRight":
+        next = index === last ? 0 : index + 1;
+        break;
+      case "ArrowLeft":
+        next = index === 0 ? last : index - 1;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = last;
+        break;
+      case "Enter":
+      case " ":
+        next = index;
+        break;
+      case "Delete":
+        closeUnlessPinned(tab);
+        break;
+      default:
+        return;
     }
-    for (const t of pane.tabs) {
-      if (t.pinned) continue;
-      const k = normalizePathKey(t.path);
-      if (seen.has(k)) dupIds.add(t.id);
-      else seen.add(k);
+    // Keep the pane from treating these as commands for its file list
+    e.preventDefault();
+    e.stopPropagation();
+    if (next !== null) setActiveTab(pane.id, pane.tabs[next].id);
+    focusActiveTab();
+  };
+
+  const toggleClosedTabsMenu = (button: HTMLElement) => {
+    if (ctxMenu?.trigger === button) {
+      setCtxMenu(null);
+      return;
     }
-    return { duplicateTabIds: dupIds, duplicateCount: dupIds.size };
-  }, [pane.tabs]);
+    const rect = button.getBoundingClientRect();
+    setCtxMenu({
+      x: rect.left,
+      y: rect.bottom + 3,
+      trigger: button,
+      items: [
+        { type: "label", label: "最近閉じたタブ" },
+        ...closedTabs.map(({ tab }, i) => ({
+          label: tab.title,
+          title: isPcPath(tab.path) ? undefined : tab.path,
+          icon: isPcPath(tab.path) ? <Monitor size={13} /> : <Folder size={13} />,
+          shortcut: i === 0 ? reopenShortcut : undefined,
+          onClick: () => reopenClosedTab(pane.id, tab.id),
+        })),
+        { type: "separator" },
+        {
+          label: "一覧を消去",
+          icon: <Trash2 size={13} />,
+          onClick: clearClosedTabs,
+        },
+      ],
+    });
+  };
 
   const openTabContextMenu = (e: React.MouseEvent, tab: TabState) => {
     e.preventDefault();
@@ -64,14 +142,21 @@ export const TabBar: React.FC<TabBarProps> = ({ pane }) => {
 
     const items: ContextMenuItem[] = [
       {
-        label: tab.pinned ? "ピン止めを解除" : "タブをピン止め",
-        icon: tab.pinned ? <PinOff size={13} /> : <Pin size={13} />,
+        label: tab.pinned ? "タブのロックを解除" : "タブをロック",
+        icon: tab.pinned ? <LockOpen size={13} /> : <Lock size={13} />,
         onClick: () => togglePinTab(pane.id, tab.id),
       },
       {
         label: "タブを複製",
         icon: <Copy size={13} />,
         onClick: () => duplicateTab(pane.id, tab.id),
+      },
+      {
+        label: "閉じたタブを復元",
+        icon: <RotateCcw size={13} />,
+        shortcut: reopenShortcut,
+        disabled: closedTabs.length === 0,
+        onClick: () => reopenClosedTab(pane.id),
       },
     ];
 
@@ -131,101 +216,83 @@ export const TabBar: React.FC<TabBarProps> = ({ pane }) => {
     setCtxMenu({ x: e.clientX, y: e.clientY, items });
   };
 
-  const handleTabDragStart = (e: React.DragEvent, tab: TabState) => {
-    e.dataTransfer.setData(
-      "application/x-swiftexplorer-tab",
-      JSON.stringify({ paneId: pane.id, tabId: tab.id })
-    );
-    e.dataTransfer.effectAllowed = "move";
-  };
-
-  const handleTabDrop = (e: React.DragEvent, targetTab?: TabState) => {
-    const raw = e.dataTransfer.getData("application/x-swiftexplorer-tab");
-    if (!raw) return;
-    e.preventDefault();
-    e.stopPropagation();
-    try {
-      const { paneId: fromPaneId, tabId } = JSON.parse(raw) as {
-        paneId: string;
-        tabId: string;
-      };
-      if (fromPaneId === pane.id) {
-        if (targetTab) reorderTab(pane.id, tabId, targetTab.id);
-      } else {
-        moveTabToPane(fromPaneId, tabId, pane.id);
-      }
-    } catch {
-      // ignore
-    }
-  };
-
   return (
     <>
       <div
+        ref={stripRef}
         className="win-tabstrip"
-        onDragOver={(e) => {
-          if (e.dataTransfer.types.includes("application/x-swiftexplorer-tab")) {
-            e.preventDefault();
-          }
-        }}
-        onDrop={(e) => handleTabDrop(e)}
+        data-drop-tabstrip-pane-id={pane.id}
+        role="tablist"
+        aria-label="タブバー"
       >
         <div className="win-tabstrip-scroll">
-          {pane.tabs.map((tab) => {
+          {pane.tabs.map((tab, index) => {
             const isActive = tab.id === pane.activeTabId;
-            const isDup = duplicateTabIds.has(tab.id);
+            const isPc = isPcPath(tab.path);
+            const isZip = isZipVirtualPath(tab.path);
             return (
               <div
                 key={tab.id}
-                draggable
-                onDragStart={(e) => handleTabDragStart(e, tab)}
-                onDragOver={(e) => {
-                  if (
-                    e.dataTransfer.types.includes(
-                      "application/x-swiftexplorer-tab"
-                    )
-                  ) {
-                    e.preventDefault();
-                  }
-                }}
-                onDrop={(e) => handleTabDrop(e, tab)}
+                role="tab"
+                aria-selected={isActive}
+                tabIndex={isActive ? 0 : -1}
+                onKeyDown={(e) => onTabKeyDown(e, tab, index)}
+                data-drop-tab-id={tab.id}
+                data-drop-tab-pane-id={pane.id}
                 className={`win-tab${isActive ? " active" : ""}${
                   tab.pinned ? " pinned" : ""
                 }`}
-                title={`${tab.path}\n（ダブルクリック: ピン止め切替 / ホイールクリック: 閉じる）${
-                  tab.pinned ? " [ピン止め]" : ""
-                }${isDup ? " [重複タブ]" : ""}`}
+                title={`${isPc ? "PC" : tab.path}\n（ダブルクリック: ロック切替 / ホイールクリック: 閉じる）${
+                  tab.pinned
+                    ? "\n[ロック中: 閉じ保護・別フォルダーは新規タブで開きます]"
+                    : ""
+                }`}
+                onPointerDown={(e) => {
+                  if (e.button === 0) {
+                    setInternalDrag({
+                      kind: "tab",
+                      paneId: pane.id,
+                      tabId: tab.id,
+                      title: tab.title,
+                      startX: e.clientX,
+                      startY: e.clientY,
+                      curX: e.clientX,
+                      curY: e.clientY,
+                      active: false,
+                    });
+                  }
+                }}
                 onClick={() => setActiveTab(pane.id, tab.id)}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   togglePinTab(pane.id, tab.id);
                 }}
                 onMouseDown={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault();
-                  }
+                  e.preventDefault();
+                  // A clicked tab must not take the keyboard: the next Delete would close it
+                  if (e.button === 0) (document.activeElement as HTMLElement | null)?.blur();
                 }}
                 onAuxClick={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
-                    if (tab.pinned) {
-                      pushToast("ピン止めタブは保護されています", "info");
-                    } else {
-                      closeTab(pane.id, tab.id);
-                    }
+                    closeUnlessPinned(tab);
                   }
                 }}
                 onContextMenu={(e) => openTabContextMenu(e, tab)}
               >
                 {tab.pinned && (
-                  <Pin
-                    size={12}
+                  <Lock
+                    size={10.5}
                     color="#d93025"
-                    fill="#d93025"
+                    strokeWidth={2.2}
                     style={{ flexShrink: 0 }}
                   />
                 )}
-                {folderIconUrl ? (
+                {isPc ? (
+                  <Monitor size={13} color="var(--accent)" style={{ flexShrink: 0 }} />
+                ) : isZip ? (
+                  <Archive size={13} color="var(--accent)" style={{ flexShrink: 0 }} />
+                ) : folderIconUrl ? (
                   <img
                     src={folderIconUrl}
                     alt=""
@@ -245,11 +312,23 @@ export const TabBar: React.FC<TabBarProps> = ({ pane }) => {
             type="button"
             className="win-tab-add"
             title="新しいタブを開く (Ctrl+T)"
+            aria-label="新しいタブを開く"
             onClick={() =>
               openTab(pane.id, activeTab?.path || "C:\\", { activate: true })
             }
           >
-            <Plus size={14} strokeWidth={1.8} />
+            <Plus size={14} strokeWidth={1.85} />
+          </button>
+          <button
+            type="button"
+            className="win-tab-add"
+            title="最近閉じたタブ"
+            aria-label="最近閉じたタブ"
+            aria-haspopup="menu"
+            disabled={closedTabs.length === 0}
+            onClick={(e) => toggleClosedTabsMenu(e.currentTarget)}
+          >
+            <History size={13} strokeWidth={1.85} />
           </button>
         </div>
       </div>
@@ -259,6 +338,7 @@ export const TabBar: React.FC<TabBarProps> = ({ pane }) => {
           x={ctxMenu.x}
           y={ctxMenu.y}
           items={ctxMenu.items}
+          trigger={ctxMenu.trigger}
           onClose={() => setCtxMenu(null)}
         />
       )}
